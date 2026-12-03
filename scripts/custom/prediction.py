@@ -50,7 +50,7 @@ np.save('./data/labels_classes_priors/segmentation_labels.npy', segmentation_lab
 np.save('./data/labels_classes_priors/topology_classes.npy', topology_classes)
 
 # Find all model checkpoints and sort by epoch number
-model_dir = '/home/althause/SynthSeg-training-fork/models/test/experiment_20261111_173643_res.params.random'
+model_dir = '/home/althause/SynthSeg-training-fork/models/test/experiment_20261014_140139_dice.entropy.loss'
 model_files = sorted(glob(os.path.join(model_dir, '*.h5')))
 # model_files = model_files[5:]
 
@@ -80,13 +80,14 @@ def get_epoch(f):
 #############
 
 model_files = sorted(model_files, key=get_epoch)
+model_files = [os.path.join(model_dir, 'dice_finetune_028_200.h5')]
 
 for path_model in model_files:
     # Paths
     exp = model_dir.split('/')[-1]
     model_name = os.path.basename(path_model).replace('.h5', '')
     model = os.path.basename(path_model)
-    path_images = '/home/althause/data/TEST_2'
+    path_images = '/home/althause/data/TEST_7T/t1w_crops'
 
     # Determine field strength (manual override or auto-detect)
     if FORCE_FIELD_STRENGTH:
@@ -149,7 +150,8 @@ for path_model in model_files:
     n_channels = trained_model_params.get('n_channels')
 
     # comment out to run predictions on mauri segmentations
-    path_gt = gt_dirs['3T']
+    # path_gt = gt_dirs['3T']
+    path_gt = '/home/althause/data/TEST_7T/mauri_7t'
     # path_gt = '/home/althause/data/claustrum_gt/mauri_3t'
     use_mauri = any('mauri' in str(p) for p in (path_gt if isinstance(path_gt, list) else [path_gt]))
 

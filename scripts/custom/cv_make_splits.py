@@ -50,7 +50,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-SUBJECT_RE = re.compile(r'^(sub-\d+)_')
+SUBJECT_RE = re.compile(r'^(sub-\d+)[_.]')
 NII_SUFFIXES = ('.nii.gz', '.nii', '.mgz')
 
 
@@ -68,7 +68,7 @@ def list_label_maps(directory):
 def subject_of(path):
     m = SUBJECT_RE.match(path.name)
     if not m:
-        sys.exit(f'ERROR: cannot read a subject ID (sub-<digits>_) from {path.name}')
+        sys.exit(f'ERROR: cannot read a subject ID (sub-<digits>_ or sub-<digits>.) from {path.name}')
     return m.group(1)
 
 

@@ -35,16 +35,26 @@ EXCLUDE_SUBJECTS = []  # Add any bad subjects here
 VERBOSE = False
 version = 'res.params.random'
 
+# Optional command-line overrides (used by cv_run_folds.py for cross-validation).
+# With no arguments, this script behaves exactly as before.
+import argparse
+_cli = argparse.ArgumentParser()
+_cli.add_argument('--train_dir', default=None, help='override TRAIN (e.g. CV fold_XX/train)')
+_cli.add_argument('--val_dir', default=None, help='override VAL (e.g. CV fold_XX/val)')
+_cli.add_argument('--model_dir', default=None, help='override the output model directory')
+_cli.add_argument('--dice_epochs', type=int, default=None, help='override dice_epochs')
+_args = _cli.parse_args()
+
 # Experiment setup
 experiment_name = f"experiment_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}_{version}"
-path_model_dir = os.path.join('./models/test', experiment_name)
+path_model_dir = _args.model_dir or os.path.join('./models/test', experiment_name)
 os.makedirs(path_model_dir, exist_ok=True)
 log_dir = os.path.join(path_model_dir, 'logs')
 os.makedirs(log_dir, exist_ok=True)
 
 # Train, val, test sets
-TRAIN = Path('/home/althause/data/TRAIN_2')
-VAL = Path('/home/althause/data/VAL_2')
+TRAIN = Path(_args.train_dir or '/home/althause/data/TRAIN_2')
+VAL = Path(_args.val_dir or '/home/althause/data/VAL_2')
 TEST = Path('/home/althause/data/TEST_2')
 train_subjects = sorted(TRAIN.iterdir())
 val_subjects = sorted(VAL.iterdir())
@@ -88,6 +98,8 @@ feat_multiplier = 2
 lr = 1e-3
 wl2_epochs = 0  # 0 to Skip warmup - using pretrained weights
 dice_epochs = 200
+if _args.dice_epochs is not None:
+    dice_epochs = _args.dice_epochs
 steps_per_epoch = 1000
 validation_steps = 80
 

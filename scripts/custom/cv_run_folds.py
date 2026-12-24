@@ -121,7 +121,7 @@ def main():
                 return
             f, model_dir, cmd = job
             model_dir.mkdir(parents=True, exist_ok=True)
-            env = dict(os.environ, CUDA_VISIBLE_DEVICES=str(gpu))
+            env = dict(os.environ, CUDA_VISIBLE_DEVICES=str(gpu), PYTHONUNBUFFERED='1')
             log_path = model_dir / 'train.log'
             t0 = time.time()
             print(f"[GPU {gpu}] start {f['fold_dir']}  log: {log_path}", flush=True)

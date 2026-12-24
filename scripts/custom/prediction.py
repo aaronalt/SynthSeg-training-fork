@@ -80,7 +80,7 @@ def get_epoch(f):
 #############
 
 model_files = sorted(model_files, key=get_epoch)
-model_files = [os.path.join(model_dir, 'dice_finetune_best.h5')]
+# model_files = [os.path.join(model_dir, 'dice_finetune_best.h5')]
 
 for path_model in model_files:
     # Paths

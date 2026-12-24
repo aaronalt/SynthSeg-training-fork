@@ -50,7 +50,7 @@ np.save('./data/labels_classes_priors/segmentation_labels.npy', segmentation_lab
 np.save('./data/labels_classes_priors/topology_classes.npy', topology_classes)
 
 # Find all model checkpoints and sort by epoch number
-model_dir = '/home/althause/data/CV_5FOLD/models/fold_02/dice_finetune_best.h5'
+model_dir = '/home/althause/data/CV_5FOLD/models/fold_02'
 model_files = sorted(glob(os.path.join(model_dir, '*.h5')))
 model_files = model_files[44:46]
 

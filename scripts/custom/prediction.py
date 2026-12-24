@@ -52,7 +52,7 @@ np.save('./data/labels_classes_priors/topology_classes.npy', topology_classes)
 # Find all model checkpoints and sort by epoch number
 model_dir = '/home/althause/data/CV_5FOLD/models/fold_02'
 model_files = sorted(glob(os.path.join(model_dir, '*.h5')))
-model_files = model_files[44:46]
+# model_files = model_files[44:46]
 
 # Ground truth directories for evaluation
 gt_dirs = {
@@ -80,7 +80,7 @@ def get_epoch(f):
 #############
 
 model_files = sorted(model_files, key=get_epoch)
-model_files = [os.path.join(model_dir, 'dice_finetune_028_200.h5')]
+model_files = [os.path.join(model_dir, 'dice_finetune_best.h5')]
 
 for path_model in model_files:
     # Paths

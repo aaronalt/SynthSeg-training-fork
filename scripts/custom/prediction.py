@@ -26,6 +26,17 @@ from compare_dice_batch import resample_to_target, evaluate
 from claustrum_uncertainty import predict_with_tta
 
 
+# Optional command-line overrides (used for cross-validation, one fold per call).
+# With no arguments, this script behaves exactly as before.
+import argparse
+_cli = argparse.ArgumentParser()
+_cli.add_argument('--model_dir', default=None, help='e.g. /home/althause/data/CV_5FOLD/models/fold_02')
+_cli.add_argument('--model_file', default=None, help='checkpoint in model_dir, e.g. dice_finetune_best.h5')
+_cli.add_argument('--images', default=None, help='override path_images (test images folder)')
+_args = _cli.parse_args()
+if _args.model_dir and not _args.model_file:
+    sys.exit('--model_dir needs --model_file (e.g. dice_finetune_best.h5)')
+
 # === OPTIONS ===
 DELETE_TMP_PREDICTIONS = True  # Set to True to delete segmentations after evaluation (keeps CSVs)
 FORCE_FIELD_STRENGTH = '3T'  # Set to '3T', '7T', 'both', or None for auto-detect
@@ -82,6 +93,14 @@ def get_epoch(f):
 model_files = sorted(model_files, key=get_epoch)
 # model_files = [os.path.join(model_dir, 'dice_finetune_best.h5')]
 
+# command-line overrides (see top of file)
+if _args.model_dir:
+    model_dir = _args.model_dir.rstrip('/')
+if _args.model_file:
+    model_files = [os.path.join(model_dir, _args.model_file)]
+    if not os.path.isfile(model_files[0]):
+        sys.exit(f'Model not found: {model_files[0]}')
+
 for path_model in model_files:
     # Paths
     exp = model_dir.split('/')[-1]
@@ -89,6 +108,8 @@ for path_model in model_files:
     model = os.path.basename(path_model)
     # path_images = '/home/althause/data/TEST_7T/t1w_crops'
     path_images = '/home/althause/data/TEST_2'
+    if _args.images:
+        path_images = _args.images
 
     # Determine field strength (manual override or auto-detect)
     if FORCE_FIELD_STRENGTH:

@@ -44,7 +44,10 @@ _cli.add_argument('--val_dir', default=None, help='override VAL (e.g. CV fold_XX
 _cli.add_argument('--model_dir', default=None, help='override the output model directory')
 _cli.add_argument('--dice_epochs', type=int, default=None, help='override dice_epochs')
 _cli.add_argument('--no_early_stopping', action='store_true', help='train for all dice_epochs')
+_cli.add_argument('--lr_schedule', choices=['plateau', 'poly'], default='plateau',
+                  help='plateau (default, previous behaviour) or poly (0.9, fixed in advance)')
 _args = _cli.parse_args()
+os.environ['LR_SCHEDULE'] = _args.lr_schedule
 if _args.no_early_stopping:
     os.environ['EARLY_STOPPING'] = '0'
 

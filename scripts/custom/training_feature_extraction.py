@@ -427,9 +427,23 @@ def train_model(model,
         KC.CSVLogger(os.path.join(log_dir, 'training.log')),
         KC.TensorBoard(log_dir=log_dir, histogram_freq=0, write_graph=True,
                        write_images=False, update_freq='epoch'),
-        ReduceLROnPlateau(monitor='val_loss', mode='min', factor=0.5, patience=5,
-                          verbose=1, min_delta=0.005, cooldown=2, min_lr=1e-6)
     ]
+
+    # Learning-rate schedule, chosen with the environment variable LR_SCHEDULE
+    # (training.py --lr_schedule sets it). Default 'plateau' = previous behaviour.
+    #   plateau: halve the lr when val_loss stops improving
+    #   poly:    lr = lr0 * (1 - epoch / n_epochs) ** 0.9, fixed in advance (nnU-Net)
+    lr_schedule = os.environ.get('LR_SCHEDULE', 'plateau')
+    if lr_schedule == 'poly':
+        def _poly(epoch, lr):
+            return float(learning_rate * (1.0 - epoch / float(n_epochs)) ** 0.9)
+        callbacks.append(KC.LearningRateScheduler(_poly, verbose=0))
+        print('LR schedule: poly (0.9) from %.2e over %d epochs' % (learning_rate, n_epochs))
+    elif lr_schedule == 'plateau':
+        callbacks.append(ReduceLROnPlateau(monitor='val_loss', mode='min', factor=0.5, patience=5,
+                                           verbose=1, min_delta=0.005, cooldown=2, min_lr=1e-6))
+    else:
+        raise ValueError('LR_SCHEDULE must be plateau or poly, got %s' % lr_schedule)
 
     # Early stopping can be switched off with the environment variable EARLY_STOPPING=0
     # (training.py --no_early_stopping sets it). Default: on, as before.

@@ -45,6 +45,8 @@ def main():
     args = ap.parse_args()
 
     files = sorted(glob(str(Path(args.seg_root) / 'fold_*' / args.model_name / 'metrics_tidy.csv')))
+    # only real folds (fold_00, fold_01, ...), not e.g. fold_00_smoketest
+    files = [f for f in files if re.fullmatch(r'fold_\d+', Path(f).parts[-3])]
     if not files:
         sys.exit(f'No metrics_tidy.csv found under {args.seg_root}/fold_*/{args.model_name}/')
 

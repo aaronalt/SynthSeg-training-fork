@@ -16,6 +16,7 @@ GPU=${GPU:-0}
 
 for fold_dir in "$CV_DIR"/models/fold_*; do
     fold=$(basename "$fold_dir")
+    [[ "$fold" =~ ^fold_[0-9]+$ ]] || continue   # skip e.g. fold_00_smoketest
     out="$SEG_ROOT/$fold/${MODEL_FILE%.h5}"
     if [ ! -f "$fold_dir/DONE" ]; then
         echo "$fold: not finished training, skipping"; continue

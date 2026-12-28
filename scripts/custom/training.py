@@ -43,7 +43,10 @@ _cli.add_argument('--train_dir', default=None, help='override TRAIN (e.g. CV fol
 _cli.add_argument('--val_dir', default=None, help='override VAL (e.g. CV fold_XX/val)')
 _cli.add_argument('--model_dir', default=None, help='override the output model directory')
 _cli.add_argument('--dice_epochs', type=int, default=None, help='override dice_epochs')
+_cli.add_argument('--no_early_stopping', action='store_true', help='train for all dice_epochs')
 _args = _cli.parse_args()
+if _args.no_early_stopping:
+    os.environ['EARLY_STOPPING'] = '0'
 
 # Experiment setup
 experiment_name = f"experiment_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}_{version}"

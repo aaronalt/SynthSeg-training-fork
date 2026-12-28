@@ -425,13 +425,19 @@ def train_model(model,
         KC.ModelCheckpoint(os.path.join(model_dir, '%s_%s_epoch{epoch:03d}.h5' % (metric_label, phase)),
                            save_best_only=False, save_weights_only=True),
         KC.CSVLogger(os.path.join(log_dir, 'training.log')),
-        KC.EarlyStopping(monitor='val_loss', mode='min', patience=12,
-                         verbose=1, restore_best_weights=True),
         KC.TensorBoard(log_dir=log_dir, histogram_freq=0, write_graph=True,
                        write_images=False, update_freq='epoch'),
         ReduceLROnPlateau(monitor='val_loss', mode='min', factor=0.5, patience=5,
                           verbose=1, min_delta=0.005, cooldown=2, min_lr=1e-6)
     ]
+
+    # Early stopping can be switched off with the environment variable EARLY_STOPPING=0
+    # (training.py --no_early_stopping sets it). Default: on, as before.
+    if os.environ.get('EARLY_STOPPING', '1') != '0':
+        callbacks.append(KC.EarlyStopping(monitor='val_loss', mode='min', patience=12,
+                                          verbose=1, restore_best_weights=True))
+    else:
+        print('Early stopping is OFF: training runs for all epochs.')
 
     if extra_callbacks:
         callbacks.extend(extra_callbacks)

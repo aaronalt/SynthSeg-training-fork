@@ -30,7 +30,7 @@ from claustrum_uncertainty import predict_with_tta
 # With no arguments, this script behaves exactly as before.
 import argparse
 _cli = argparse.ArgumentParser()
-_cli.add_argument('--model_dir', default=None, help='e.g. /home/althause/data/CV_5FOLD/models/fold_02')
+_cli.add_argument('--model_dir', default=None, help='e.g. /home/althause/data/models/final_7T_loaded_weights_finetune')
 _cli.add_argument('--model_file', default=None, help='checkpoint in model_dir, e.g. dice_finetune_best.h5')
 _cli.add_argument('--images', default=None, help='override path_images (test images folder)')
 _args = _cli.parse_args()
@@ -61,7 +61,7 @@ np.save('./data/labels_classes_priors/segmentation_labels.npy', segmentation_lab
 np.save('./data/labels_classes_priors/topology_classes.npy', topology_classes)
 
 # Find all model checkpoints and sort by epoch number
-model_dir = '/home/althause/data/CV_5FOLD/models/fold_02'
+model_dir = '/home/althause/data/models/final_7T_loaded_weights_finetune'
 model_files = sorted(glob(os.path.join(model_dir, '*.h5')))
 # model_files = model_files[44:46]
 

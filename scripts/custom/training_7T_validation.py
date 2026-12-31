@@ -143,7 +143,7 @@ print("="*70 + "\n")
 
 # === MODEL PARAMETERS ===
 # Pre-trained model
-path_checkpoint = '/home/althause/data/weights/mauri_unet_weights.h5'
+path_checkpoint = '/home/althause/data/weights/mauri_unet_weights_keras_finetune.h5'
 batchsize = 1
 
 # Architecture parameters

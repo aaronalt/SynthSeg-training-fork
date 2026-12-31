@@ -89,7 +89,13 @@ def main():
     before = {layer.name: [w.copy() for w in layer.get_weights()] for layer in net.layers if layer.get_weights()}
 
     # load exactly as training does
-    net.load_weights(checkpoint, by_name=True, skip_mismatch=True)
+    try:
+        net.load_weights(checkpoint, by_name=True, skip_mismatch=True)
+    except ValueError as error:
+        print('\n>>> load_weights(by_name=True, skip_mismatch=True) CRASHED, so training would crash too: {}'.format(error))
+        print('    Keras 2.15 cannot skip a Conv3D layer whose shape differs; remove that layer from the file '
+              '(convert_mauri_weights.py --output does this).')
+        sys.exit(1)
 
     # judge each layer by what actually happened to its weights, not by names
     rows = []

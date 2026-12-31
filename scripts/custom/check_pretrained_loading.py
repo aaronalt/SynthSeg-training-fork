@@ -29,21 +29,29 @@ import numpy as np
 from ext.neuron import models as nrn_models
 
 
+def _decode(value):
+    return value.decode() if isinstance(value, bytes) else value
+
+
 def read_h5_weights(path):
-    """{layer name: [weight arrays]} from a Keras HDF5 file (weights-only or full model)."""
+    """Read every weight array in the file, whatever its layout.
+    Returns ({layer name: [weight arrays]}, keras_standard), where keras_standard tells whether the file has the
+    top-level 'layer_names' attribute that Keras needs to load weights by name. Group names written as
+    '<layer>_<layer>' (as save_model_weights.py does) are mapped back to '<layer>'."""
+    weights = {}
     with h5py.File(path, 'r') as f:
         group = f['model_weights'] if 'model_weights' in f else f
-        if 'layer_names' not in group.attrs:
-            raise ValueError('{} does not look like a Keras HDF5 weights file (top-level keys: {})'.format(
-                path, list(f.keys())))
-        weights = {}
-        for layer_name in group.attrs['layer_names']:
-            layer_name = layer_name.decode() if isinstance(layer_name, bytes) else layer_name
-            layer_group = group[layer_name]
-            names = [n.decode() if isinstance(n, bytes) else n for n in layer_group.attrs.get('weight_names', [])]
-            if names:
-                weights[layer_name] = [np.array(layer_group[n]) for n in names]
-    return weights
+        keras_standard = 'layer_names' in group.attrs
+        layer_keys = [_decode(n) for n in group.attrs['layer_names']] if keras_standard else list(group.keys())
+        for key in layer_keys:
+            arrays = []
+            group[key].visititems(lambda name, obj: arrays.append(np.array(obj)) if isinstance(obj, h5py.Dataset) else None)
+            if not arrays:
+                continue
+            half = (len(key) - 1) // 2
+            layer_name = key[:half] if len(key) % 2 == 1 and key[:half] == key[half + 1:] and key[half] == '_' else key
+            weights[layer_name] = arrays
+    return weights, keras_standard
 
 
 def main():
@@ -75,12 +83,15 @@ def main():
                           batch_norm=-1,
                           name='unet')
 
-    file_weights = read_h5_weights(checkpoint)
+    file_weights, keras_standard = read_h5_weights(checkpoint)
+    print('File has the Keras "layer_names" attribute needed for loading by name: {}'.format(
+        'yes' if keras_standard else 'NO'))
     before = {layer.name: [w.copy() for w in layer.get_weights()] for layer in net.layers if layer.get_weights()}
 
     # load exactly as training does
     net.load_weights(checkpoint, by_name=True, skip_mismatch=True)
 
+    # judge each layer by what actually happened to its weights, not by names
     rows = []
     for layer in net.layers:
         weights = layer.get_weights()
@@ -88,17 +99,19 @@ def main():
             continue
         model_shapes = [tuple(w.shape) for w in weights]
         n_params = int(sum(w.size for w in weights))
-        if layer.name not in file_weights:
-            status, file_shapes = 'NOT IN FILE (random init)', ''
-        else:
-            file_shapes = [tuple(w.shape) for w in file_weights[layer.name]]
-            if file_shapes != model_shapes:
-                status = 'SHAPE MISMATCH (random init)'
-            elif all(np.allclose(a, b) for a, b in zip(weights, file_weights[layer.name])):
-                status = 'loaded'
-            else:
-                status = 'NAME AND SHAPE MATCH BUT NOT LOADED'
         changed = any(not np.array_equal(a, b) for a, b in zip(weights, before[layer.name]))
+        in_file = file_weights.get(layer.name)
+        file_shapes = sorted(tuple(a.shape) for a in in_file) if in_file is not None else ''
+        if changed:
+            matches_file = in_file is not None and all(any(a.shape == b.shape and np.allclose(a, b) for b in in_file)
+                                                       for a in weights)
+            status = 'loaded' if matches_file else 'CHANGED BUT DIFFERENT FROM FILE'
+        elif in_file is None:
+            status = 'NOT LOADED (random init): no such layer in file'
+        elif file_shapes != sorted(model_shapes):
+            status = 'NOT LOADED (random init): shape mismatch'
+        else:
+            status = 'NOT LOADED (random init): layer is in file but Keras did not load it'
         rows.append({'layer': layer.name, 'type': type(layer).__name__, 'status': status,
                      'model_shapes': model_shapes, 'file_shapes': file_shapes, 'n_params': n_params,
                      'changed_by_loading': changed})
@@ -126,6 +139,8 @@ def main():
         print('  {}: {} layer(s): {}'.format(status, len(bad), ', '.join(bad)))
     if unused:
         print('  layers in the file that the model does not use: {}'.format(', '.join(unused)))
+    if n_loaded == 0:
+        print('\n  >>> NO layer was loaded: training with this checkpoint started from random initialisation. <<<')
 
     # train_model() then calls load_weights(checkpoint, by_name=True) WITHOUT skip_mismatch: check whether that
     # would raise, which tells whether any shape mismatch exists among layers with matching names

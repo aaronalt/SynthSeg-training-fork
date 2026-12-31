@@ -91,7 +91,7 @@ if VERBOSE:
 
 # === MODEL PARAMETERS ===
 # Pre-trained model
-path_checkpoint = '/home/althause/data/weights/mauri_unet_weights.h5'
+path_checkpoint = '/home/althause/data/weights/mauri_unet_weights_keras_finetune.h5'
 if _args.no_pretrained:
     path_checkpoint = None  # recorded as "checkpoint": null in training_params.json
     print('--no_pretrained: training from random initialisation (no pretrained weights loaded)')

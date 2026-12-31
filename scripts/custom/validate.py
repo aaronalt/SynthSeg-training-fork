@@ -220,8 +220,8 @@ def plot_validation_curves(list_validation_dirs, architecture_names=None, eval_i
 
             # build names and create folders
             path_epoch_scores = os.path.join(net_val_dir, epoch_dir, 'dice.npy')
-            # epoch from the checkpoint name: dice_030 (current training.py) or dice_finetune_030_100 (older runs)
-            epoch_match = re.match(r'^dice(?:_finetune)?_(\d+)(?:_\d+)?$', epoch_dir)
+            # epoch from the checkpoint name: dice_030, dice_finetune_epoch030 or dice_finetune_030_100
+            epoch_match = re.match(r'^dice(?:_finetune)?_(?:epoch)?(\d+)(?:_\d+)?$', epoch_dir)
             if os.path.isfile(path_epoch_scores) and epoch_match is None:
                 print('Skipping {}: no epoch number in a dice_<epoch> name'.format(epoch_dir))
                 continue

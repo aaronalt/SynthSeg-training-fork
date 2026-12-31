@@ -46,6 +46,8 @@ _cli.add_argument('--dice_epochs', type=int, default=None, help='override dice_e
 _cli.add_argument('--no_early_stopping', action='store_true', help='train for all dice_epochs')
 _cli.add_argument('--lr_schedule', choices=['plateau', 'poly'], default='plateau',
                   help='plateau (default, previous behaviour) or poly (0.9, fixed in advance)')
+_cli.add_argument('--no_pretrained', action='store_true',
+                  help='random initialisation instead of the Mauri weights (ablation); everything else unchanged')
 _args = _cli.parse_args()
 os.environ['LR_SCHEDULE'] = _args.lr_schedule
 if _args.no_early_stopping:
@@ -90,6 +92,9 @@ if VERBOSE:
 # === MODEL PARAMETERS ===
 # Pre-trained model
 path_checkpoint = '/home/althause/data/weights/mauri_unet_weights.h5'
+if _args.no_pretrained:
+    path_checkpoint = None  # recorded as "checkpoint": null in training_params.json
+    print('--no_pretrained: training from random initialisation (no pretrained weights loaded)')
 batchsize = 1
 
 # Architecture parameters

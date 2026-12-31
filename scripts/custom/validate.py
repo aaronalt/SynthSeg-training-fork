@@ -368,14 +368,20 @@ if __name__ == '__main__':
                         help='Training experiment name')
     args = parser.parse_args()
 
-    ground_truth_dirs = (
-        '/home/althause/data/VAL_3T')
-        # '/home/althause/data/claustrum_gt/3T/T1_VCFS_edit_08.26')
+    ground_truth_dirs = [  # a list, so a single folder is not read as a string of characters
+        '/home/althause/data/VAL_3T',
+        # '/home/althause/data/claustrum_gt/3T/T1_VCFS_edit_08.26',
+    ]
     image_extensions = ('.nii.gz', '.nii', '.mgz', '.npz')
+    for directory in ground_truth_dirs:
+        if not Path(directory).is_dir():
+            raise FileNotFoundError('Ground-truth folder does not exist: {}'.format(directory))
     gt_all = [file_path for directory in ground_truth_dirs
-              for folder in [Path(directory)] if folder.is_dir()
-              for file_path in folder.iterdir()
+              for file_path in Path(directory).iterdir()
               if file_path.is_file() and file_path.name.lower().endswith(image_extensions)]
+    if not gt_all:
+        raise FileNotFoundError('No ground-truth images found in {}'.format(ground_truth_dirs))
+    print('Found {} ground-truth file(s) in {}'.format(len(gt_all), ground_truth_dirs))
 
     test = Path('/home/althause/data/VAL_3T_real')
     test_unsorted = test.glob('*.nii.gz')

@@ -369,15 +369,15 @@ if __name__ == '__main__':
     args = parser.parse_args()
 
     ground_truth_dirs = (
-        '/home/althause/data/claustrum_gt/3T/T1_CONTROL_edit_08.26',
-        '/home/althause/data/claustrum_gt/3T/T1_VCFS_edit_08.26')
+        '/home/althause/data/VAL_3T')
+        # '/home/althause/data/claustrum_gt/3T/T1_VCFS_edit_08.26')
     image_extensions = ('.nii.gz', '.nii', '.mgz', '.npz')
     gt_all = [file_path for directory in ground_truth_dirs
               for folder in [Path(directory)] if folder.is_dir()
               for file_path in folder.iterdir()
               if file_path.is_file() and file_path.name.lower().endswith(image_extensions)]
 
-    test = Path('/home/althause/data/TEST')
+    test = Path('/home/althause/data/VAL_3T_real')
     test_unsorted = test.glob('*.nii.gz')
     test_all = sorted(test_unsorted, key=lambda filepath: filepath.name.lower())
     gt_all = get_combined_sorted_files(test_all, gt_all)

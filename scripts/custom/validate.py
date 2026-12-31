@@ -141,7 +141,7 @@ def validate_training(image_dir,
 def plot_validation_curves(list_validation_dirs, architecture_names=None, eval_indices=None,
                            skip_first_dice_row=True, size_max_circle=100, figsize=(11, 6), y_lim=None, fontsize=18,
                            list_linestyles=None, list_colours=None, plot_legend=False, draw_line=None,
-                           subject_ids=None):
+                           subject_ids=None, save_path=None):
     """This function plots the validation curves of several networks, based on the results of validate_training().
     It takes as input a list of validation folders (one for each network), each containing subfolders with dice scores
     for the corresponding validated epoch.
@@ -255,6 +255,11 @@ def plot_validation_curves(list_validation_dirs, architecture_names=None, eval_i
             print('\n'+net_name)
             print('epoch max score: %d' % epoch_max_score)
             print('max score: %0.3f' % max_score)
+            if save_path is not None:  # per-epoch scores next to the figure, to inspect the curve numerically
+                path_csv = os.path.splitext(save_path)[0] + '_{}.csv'.format(net_name)
+                np.savetxt(path_csv, np.column_stack([list_epochs, list_net_scores]), delimiter=',',
+                           header='epoch,mean_dice', comments='', fmt=['%d', '%.4f'])
+                print('per-epoch scores saved to', path_csv)
             plt.plot(list_epochs, list_net_scores, label=legend_label, linestyle=linestyle, color=colour)
             plt.scatter(epoch_max_score, max_score, s=size_max_circle, color=colour)
 
@@ -274,6 +279,9 @@ def plot_validation_curves(list_validation_dirs, architecture_names=None, eval_i
     if plot_legend:
         plt.legend(fontsize=fontsize)
     plt.tight_layout(pad=1)
+    if save_path is not None:
+        plt.savefig(save_path, dpi=150)
+        print('validation curve saved to', save_path)
     plt.show()
 
 
@@ -437,7 +445,8 @@ if __name__ == '__main__':
     plot_validation_curves(list_validation_dirs, architecture_names=[args.exp], eval_indices=None,
                            skip_first_dice_row=False, size_max_circle=100, figsize=(11, 6), y_lim=None, fontsize=18,
                            list_linestyles=None, list_colours=None, plot_legend=False, draw_line=None,
-                           subject_ids=subject_ids)
+                           subject_ids=subject_ids,
+                           save_path=os.path.join(validation_main_dir, 'validation_curve.png'))
 
     '''
     list_tensorboard_files = []

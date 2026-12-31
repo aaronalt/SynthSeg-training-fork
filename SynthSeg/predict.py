@@ -55,13 +55,17 @@ def _collect_gt_paths(gt_folder):
 
 
 def _subject_hemisphere(path):
-    """(subject number, 'lh'/'rh') parsed from a file name, or None if either cannot be found."""
+    """(subject number, session, 'lh'/'rh') parsed from a file name, or None if subject or hemisphere cannot be
+    found. Session is the token after 'ses-' (e.g. 'ses-T4' -> 't4'), or '' if the name has no session, so that
+    several sessions of one subject are paired separately."""
     name = os.path.basename(path).lower()
     subj = re.search(r'sub-?(\d+)', name)
+    ses = re.search(r'ses-?([a-z0-9]+)', name)
     hemi = re.search(r'(?:^|[._-])(lh|rh|left|right)(?=[._-]|$)', name)
     if subj is None or hemi is None:
         return None
-    return int(subj.group(1)), 'lh' if hemi.group(1) in ('lh', 'left') else 'rh'
+    return (int(subj.group(1)), ses.group(1) if ses else '',
+            'lh' if hemi.group(1) in ('lh', 'left') else 'rh')
 
 
 def _pair_gt_paths(path_segmentations, gt_paths):
@@ -93,7 +97,7 @@ def _pair_gt_paths(path_segmentations, gt_paths):
         duplicates = sorted({k for k in keys if keys.count(k) > 1})
         if duplicates:
             dup_files = [os.path.basename(p) for p, k in zip(paths, keys) if k in duplicates]
-            raise ValueError(f'Several {what} files share the same subject and hemisphere: {dup_files}')
+            raise ValueError(f'Several {what} files share the same subject, session and hemisphere: {dup_files}')
 
     seg_order = sorted(range(n_seg), key=lambda i: seg_keys[i])
     gt_sorted = sorted(range(n_gt), key=lambda i: gt_keys[i])
@@ -101,7 +105,7 @@ def _pair_gt_paths(path_segmentations, gt_paths):
     for i_seg, i_gt in zip(seg_order, gt_sorted):
         if seg_keys[i_seg] != gt_keys[i_gt]:
             raise ValueError(f'Pairing mismatch: {os.path.basename(path_segmentations[i_seg])} vs '
-                             f'{os.path.basename(gt_paths[i_gt])}. A subject or hemisphere is probably missing '
+                             f'{os.path.basename(gt_paths[i_gt])}. A subject, session or hemisphere is probably missing '
                              f'from one side.')
         if os.path.abspath(path_segmentations[i_seg]) == os.path.abspath(gt_paths[i_gt]):
             raise ValueError(f'Segmentation paired with itself as ground truth: {path_segmentations[i_seg]}')

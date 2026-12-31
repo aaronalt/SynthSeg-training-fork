@@ -140,7 +140,8 @@ def validate_training(image_dir,
 
 def plot_validation_curves(list_validation_dirs, architecture_names=None, eval_indices=None,
                            skip_first_dice_row=True, size_max_circle=100, figsize=(11, 6), y_lim=None, fontsize=18,
-                           list_linestyles=None, list_colours=None, plot_legend=False, draw_line=None):
+                           list_linestyles=None, list_colours=None, plot_legend=False, draw_line=None,
+                           subject_ids=None):
     """This function plots the validation curves of several networks, based on the results of validate_training().
     It takes as input a list of validation folders (one for each network), each containing subfolders with dice scores
     for the corresponding validated epoch.
@@ -150,7 +151,10 @@ def plot_validation_curves(list_validation_dirs, architecture_names=None, eval_i
     :param skip_first_dice_row: if eval_indices is None, skip the first row of the dice matrices (usually background)
     :param size_max_circle: (optional) size of the marker for epochs achieving the best validation scores.
     :param figsize: (optional) size of the figure to draw.
-    :param fontsize: (optional) fontsize used for the graph."""
+    :param fontsize: (optional) fontsize used for the graph.
+    :param subject_ids: (optional) subject ID of each column of dice.npy, in the order predict() wrote them (sorted
+    test images). If given, Dice is first averaged within each subject (over sessions and hemispheres), then across
+    subjects, so every subject has equal weight however many sessions it has."""
 
     n_curves = len(list_validation_dirs)
 
@@ -220,11 +224,20 @@ def plot_validation_curves(list_validation_dirs, architecture_names=None, eval_i
                 if eval_idx is not None:
                     list_net_scores.append(np.mean(np.abs(np.load(path_epoch_scores)[eval_idx, :])))
                 else:
-                    if skip_first_dice_row:
-                        list_net_scores.append(np.mean(np.abs(np.load(path_epoch_scores)[1:, :])))
-                    else:
-                        list_net_scores.append(np.mean(np.abs(np.load(path_epoch_scores))))
-                list_epochs.append(int(re.sub('[^0-9]', '', epoch_dir)))
+                    # dice.npy has shape (2, n_subjects), rows = [138, 139] (evaluation_labels, no background row).
+                    # Each test image is one hemisphere and its GT holds only that hemisphere's label, so the
+                    # other row is always exactly 0: the column max is each subject's correct-hemisphere Dice.
+                    dice_scores = np.load(path_epoch_scores)
+                    case_scores = np.max(dice_scores, axis=0)  # one Dice per image (subject/session/hemisphere)
+                    if subject_ids is not None:
+                        if len(subject_ids) != len(case_scores):
+                            raise ValueError('{} has {} cases but {} subject IDs were given'.format(
+                                path_epoch_scores, len(case_scores), len(subject_ids)))
+                        subject_ids_arr = np.array(subject_ids)
+                        case_scores = np.array([np.mean(case_scores[subject_ids_arr == s])
+                                                for s in np.unique(subject_ids_arr)])
+                    list_net_scores.append(np.mean(case_scores))
+                list_epochs.append(int(re.match(r'dice_finetune_(\d+)_', epoch_dir).group(1)))
 
         # plot validation scores for current architecture
         if list_net_scores:  # check that archi has been validated for at least 1 epoch
@@ -306,31 +319,36 @@ def draw_learning_curve(path_tensorboard_files, architecture_names, figsize=(11,
 
 
 def get_combined_sorted_files(image_files, ground_truth_files):
-    """Return the second file set in the first set's subject/hemi order."""
-    pattern = re.compile(r'(\d+).*?(lh|rh)', re.IGNORECASE)
+    """Return the second file set in the first set's subject/session/hemi order."""
+    def get_key(file_path):
+        name = file_path.name.lower()
+        subject = re.search(r'sub-?(\d+)', name)
+        session = re.search(r'ses-?([a-z0-9]+)', name)
+        hemi = re.search(r'(?:^|[._-])(lh|rh)(?=[._-]|$)', name)
+        if subject is None or hemi is None:
+            return None
+        return int(subject.group(1)), session.group(1) if session else '', hemi.group(1)
     ground_truth_by_key = {}
     for ground_truth_file in ground_truth_files:
-        match = pattern.search(ground_truth_file.name)
-        if match is None:
+        key = get_key(ground_truth_file)
+        if key is None:
             raise ValueError('Could not extract subject ID and hemisphere from ground truth {}'.format(
                 ground_truth_file))
-        key = (match.group(1), match.group(2).lower())
         if key in ground_truth_by_key:
-            raise ValueError('Duplicate ground truth for subject {} {}'.format(*key))
+            raise ValueError('Duplicate ground truth for subject {} session {} {}'.format(*key))
         ground_truth_by_key[key] = ground_truth_file
 
     matched_ground_truth = []
     image_keys = set()
     for image_file in image_files:
-        match = pattern.search(image_file.name)
-        if match is None:
+        key = get_key(image_file)
+        if key is None:
             raise ValueError('Could not extract subject ID and hemisphere from test image {}'.format(image_file))
-        key = (match.group(1), match.group(2).lower())
         if key in image_keys:
-            raise ValueError('Duplicate test image for subject {} {}'.format(*key))
+            raise ValueError('Duplicate test image for subject {} session {} {}'.format(*key))
         image_keys.add(key)
         if key not in ground_truth_by_key:
-            raise ValueError('No ground truth found for subject {} {}'.format(*key))
+            raise ValueError('No ground truth found for subject {} session {} {}'.format(*key))
         matched_ground_truth.append(ground_truth_by_key[key])
 
     if image_keys != set(ground_truth_by_key):
@@ -374,7 +392,7 @@ if __name__ == '__main__':
 
     experiment_dir = os.path.join(args.model_dir, args.exp)
     validation_main_dir = os.path.join(experiment_dir, 'validation')
-    '''
+
     validate_training(str(test),
                       gt_all,
                       experiment_dir,
@@ -395,17 +413,20 @@ if __name__ == '__main__':
                       unet_feat_count=params.get('unet_feat_count', 24),
                       feat_multiplier=params.get('feat_multiplier', 2),
                       activation=params.get('activation', 'elu'),
-                      recompute=False)
+                      recompute=True)  # set back to False after one full run, so results are reused
     print("Validation completed. Results saved in:", validation_main_dir)
-    '''
 
-    list_validation_dirs = sorted(
-        [v for v in Path(experiment_dir).iterdir() if v.is_dir()],
-        key=lambda path: path.name.lower())
-    print("Validation directories found:", list_validation_dirs)
-    plot_validation_curves(list_validation_dirs, architecture_names=None, eval_indices=None,
-                           skip_first_dice_row=True, size_max_circle=100, figsize=(11, 6), y_lim=None, fontsize=18,
-                           list_linestyles=None, list_colours=None, plot_legend=False, draw_line=None)
+    # subject ID of each dice.npy column: predict() processes the test images in this (sorted) order
+    test_images_in_predict_order = utils.list_images_in_folder(str(test))
+    subject_ids = [int(re.search(r'sub-?(\d+)', os.path.basename(p).lower()).group(1))
+                   for p in test_images_in_predict_order]
+
+    list_validation_dirs = [validation_main_dir]
+    print("Validation directory:", validation_main_dir)
+    plot_validation_curves(list_validation_dirs, architecture_names=[args.exp], eval_indices=None,
+                           skip_first_dice_row=False, size_max_circle=100, figsize=(11, 6), y_lim=None, fontsize=18,
+                           list_linestyles=None, list_colours=None, plot_legend=False, draw_line=None,
+                           subject_ids=subject_ids)
 
     '''
     list_tensorboard_files = []

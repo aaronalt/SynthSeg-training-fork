@@ -379,6 +379,10 @@ if __name__ == '__main__':
                         help='Model directory with training_params.json')
     parser.add_argument('--exp', required=True,
                         help='Training experiment name')
+    parser.add_argument('--set', nargs='+', default=[], metavar='KEY=VALUE',
+                        help='override values from training_params.json, e.g. --set target_res=0.35 flipping=false')
+    parser.add_argument('--recompute', action='store_true',
+                        help='redo all predictions and dice.npy instead of reusing existing results')
     args = parser.parse_args()
 
     ground_truth_dirs = [  # a list, so a single folder is not read as a string of characters
@@ -405,6 +409,18 @@ if __name__ == '__main__':
     json_path = os.path.join(args.model_dir, args.exp, 'training_params.json')
     with open(json_path, 'r') as f:
         params = json.load(f)
+    for key_value in args.set:
+        if '=' not in key_value:
+            raise ValueError('--set expects KEY=VALUE, got {}'.format(key_value))
+        key, value = key_value.split('=', 1)
+        if key not in params:
+            raise KeyError('--set {}: no such key in {}'.format(key, json_path))
+        try:
+            value = json.loads(value)  # numbers, true/false, lists
+        except json.JSONDecodeError:
+            pass  # keep as string
+        print('Overriding {}: {} -> {}'.format(key, params[key], value))
+        params[key] = value
 
     seg_labels = np.array(params['segmentation_labels'])
     topo_classes = np.array(params['generation_classes'])
@@ -432,7 +448,7 @@ if __name__ == '__main__':
                       unet_feat_count=params.get('unet_feat_count', 24),
                       feat_multiplier=params.get('feat_multiplier', 2),
                       activation=params.get('activation', 'elu'),
-                      recompute=False)  # True recomputes every prediction and dice.npy
+                      recompute=args.recompute)  # --recompute redoes every prediction and dice.npy
     print("Validation completed. Results saved in:", validation_main_dir)
 
     # subject ID of each dice.npy column: predict() processes the test images in this (sorted) order

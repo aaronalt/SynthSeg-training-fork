@@ -99,16 +99,30 @@ def _pair_gt_paths(path_segmentations, gt_paths):
             dup_files = [os.path.basename(p) for p, k in zip(paths, keys) if k in duplicates]
             raise ValueError(f'Several {what} files share the same subject, session and hemisphere: {dup_files}')
 
-    seg_order = sorted(range(n_seg), key=lambda i: seg_keys[i])
-    gt_sorted = sorted(range(n_gt), key=lambda i: gt_keys[i])
+    # pair by (subject, session, hemisphere). If only one side has a session in its name, pair by subject and
+    # hemisphere instead, but only when that subject has a single file for this hemisphere on both sides
+    gt_index = {k: i for i, k in enumerate(gt_keys)}
     pairs = [None] * n_seg
-    for i_seg, i_gt in zip(seg_order, gt_sorted):
-        if seg_keys[i_seg] != gt_keys[i_gt]:
-            raise ValueError(f'Pairing mismatch: {os.path.basename(path_segmentations[i_seg])} vs '
-                             f'{os.path.basename(gt_paths[i_gt])}. A subject, session or hemisphere is probably missing '
-                             f'from one side.')
+    used_gt = set()
+    for i_seg, (subj, ses, hemi) in enumerate(seg_keys):
+        if (subj, ses, hemi) in gt_index:
+            i_gt = gt_index[(subj, ses, hemi)]
+        else:
+            seg_same = [k for k in seg_keys if k[0] == subj and k[2] == hemi]
+            gt_same = [i for i, k in enumerate(gt_keys) if k[0] == subj and k[2] == hemi]
+            if len(seg_same) == 1 and len(gt_same) == 1 and (ses == '' or gt_keys[gt_same[0]][1] == ''):
+                i_gt = gt_same[0]
+                print(f'[note] paired without session check (only one side names a session): '
+                      f'{os.path.basename(path_segmentations[i_seg])}  <->  {os.path.basename(gt_paths[i_gt])}')
+            else:
+                raise ValueError(f'No ground truth for {os.path.basename(path_segmentations[i_seg])} '
+                                 f'(subject {subj}, session {ses or "none"}, {hemi}). Ground truth for this subject: '
+                                 f'{[os.path.basename(gt_paths[i]) for i in gt_same] or "none"}')
+        if i_gt in used_gt:
+            raise ValueError(f'Ground truth {os.path.basename(gt_paths[i_gt])} would be used twice')
         if os.path.abspath(path_segmentations[i_seg]) == os.path.abspath(gt_paths[i_gt]):
             raise ValueError(f'Segmentation paired with itself as ground truth: {path_segmentations[i_seg]}')
+        used_gt.add(i_gt)
         pairs[i_seg] = (path_segmentations[i_seg], gt_paths[i_gt])
     return pairs
 

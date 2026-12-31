@@ -220,6 +220,11 @@ def plot_validation_curves(list_validation_dirs, architecture_names=None, eval_i
 
             # build names and create folders
             path_epoch_scores = os.path.join(net_val_dir, epoch_dir, 'dice.npy')
+            # epoch from the checkpoint name: dice_030 (current training.py) or dice_finetune_030_100 (older runs)
+            epoch_match = re.match(r'^dice(?:_finetune)?_(\d+)(?:_\d+)?$', epoch_dir)
+            if os.path.isfile(path_epoch_scores) and epoch_match is None:
+                print('Skipping {}: no epoch number in a dice_<epoch> name'.format(epoch_dir))
+                continue
             if os.path.isfile(path_epoch_scores):
                 if eval_idx is not None:
                     list_net_scores.append(np.mean(np.abs(np.load(path_epoch_scores)[eval_idx, :])))
@@ -237,7 +242,7 @@ def plot_validation_curves(list_validation_dirs, architecture_names=None, eval_i
                         case_scores = np.array([np.mean(case_scores[subject_ids_arr == s])
                                                 for s in np.unique(subject_ids_arr)])
                     list_net_scores.append(np.mean(case_scores))
-                list_epochs.append(int(re.match(r'dice_finetune_(\d+)_', epoch_dir).group(1)))
+                list_epochs.append(int(epoch_match.group(1)))
 
         # plot validation scores for current architecture
         if list_net_scores:  # check that archi has been validated for at least 1 epoch
@@ -419,7 +424,7 @@ if __name__ == '__main__':
                       unet_feat_count=params.get('unet_feat_count', 24),
                       feat_multiplier=params.get('feat_multiplier', 2),
                       activation=params.get('activation', 'elu'),
-                      recompute=True)  # set back to False after one full run, so results are reused
+                      recompute=False)  # True recomputes every prediction and dice.npy
     print("Validation completed. Results saved in:", validation_main_dir)
 
     # subject ID of each dice.npy column: predict() processes the test images in this (sorted) order

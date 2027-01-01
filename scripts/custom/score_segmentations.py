@@ -80,6 +80,8 @@ def main():
                         help='voxels around the ground truth to evaluate in (default 10, as validate.py; 0 = full)')
     parser.add_argument('--exclude', nargs='*', default=['posteriors', 'resampled'],
                         help='skip segmentation paths containing any of these words')
+    parser.add_argument('--max_centroid_mm', type=float, default=5.0,
+                        help='warn when segmentation and ground-truth centres are further apart than this (mm)')
     parser.add_argument('--out_dir', default=None, help='where to save the CSV (default: --seg_dir)')
     args = parser.parse_args()
 
@@ -138,7 +140,14 @@ def main():
         seg_data = np.asarray(seg_image.dataobj)
         label_values_seen.update(np.unique(seg_data).astype(int).tolist())
         labels = args.lh_labels if hemi == 'lh' else args.rh_labels
-        seg_mask = nib.Nifti1Image(np.isin(seg_data, labels).astype(np.uint8), seg_image.affine)
+        seg_binary = np.squeeze(np.isin(seg_data, labels))
+        seg_mask = nib.Nifti1Image(seg_binary.astype(np.uint8), seg_image.affine)
+        # alignment check in world coordinates (mm), on the original grids, before any resampling or cropping
+        gt_full = np.squeeze(np.asarray(gt_image.dataobj)) > 0
+        def centre_mm(mask, affine):
+            return nib.affines.apply_affine(affine, np.argwhere(mask).mean(axis=0)) if mask.any() else None
+        c_seg, c_gt = centre_mm(seg_binary, seg_image.affine), centre_mm(gt_full, gt_image.affine)
+        centroid_mm = float(np.linalg.norm(c_seg - c_gt)) if c_seg is not None and c_gt is not None else np.nan
         seg = np.asarray(resample_from_to(seg_mask, (gt_image.shape[:3], gt_image.affine), order=0).dataobj) > 0
         gt = np.squeeze(np.asarray(gt_image.dataobj)) > 0
         gt, seg = crop_around(gt, seg, args.crop_margin)
@@ -146,17 +155,26 @@ def main():
         dice = 2 * np.logical_and(gt, seg).sum() / denominator if denominator > 0 else np.nan
         rows.append({'subject': subject, 'session': session, 'hemisphere': hemi, 'dice': round(float(dice), 4),
                      'gt_voxels': int(gt.sum()), 'seg_voxels': int(seg.sum()),
+                     'centroid_distance_mm': round(centroid_mm, 2),
                      'segmentation': path_seg, 'ground_truth': path_gt})
 
     print('Label values found in the segmentations: {}'.format(sorted(label_values_seen)))
-    if all(r['seg_voxels'] == 0 for r in rows):
-        raise ValueError('No segmentation has any voxel with the requested labels (lh {}, rh {}). '
+    if not (set(args.lh_labels) | set(args.rh_labels)) & label_values_seen:
+        raise ValueError('No segmentation file contains the requested labels (lh {}, rh {}). '
                          'Set --lh_labels/--rh_labels to the claustrum values listed above.'.format(
                              args.lh_labels, args.rh_labels))
     for r in rows:
         if r['seg_voxels'] == 0:
             print('WARNING: empty segmentation inside the evaluated region for sub-{} ses-{} {}'.format(
                 r['subject'], r['session'], r['hemisphere']))
+        if not r['centroid_distance_mm'] <= args.max_centroid_mm:
+            print('WARNING: segmentation and ground-truth centres are {} mm apart for sub-{} ses-{} {}: '
+                  'check that both are in the same space'.format(
+                      r['centroid_distance_mm'], r['subject'], r['session'], r['hemisphere']))
+    distances = [r['centroid_distance_mm'] for r in rows if not np.isnan(r['centroid_distance_mm'])]
+    if distances:
+        print('Centre distance segmentation vs ground truth: median {:.1f} mm, max {:.1f} mm'.format(
+            np.median(distances), np.max(distances)))
 
     # subject-averaged Dice
     by_subject = defaultdict(list)
